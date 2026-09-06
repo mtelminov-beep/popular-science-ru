@@ -8,7 +8,6 @@ import {
 import { Article, FullArticle, ArticleCategory } from './types';
 import { ArticleCard } from './components/ArticleCard';
 import { ArticleView } from './components/ArticleView';
-import { CustomArticleRequest } from './components/CustomArticleRequest';
 
 // Type helper for navigation
 type NavTab = 'feed' | 'bank';
@@ -455,7 +454,7 @@ export default function App() {
                         АКТИВНЫЕ НАУЧНЫЕ ИСТОЧНИКИ
                       </h3>
                       <p className="text-[11px] text-slate-400 font-mono mt-0.5">
-                        Пакетный импорт сканирует заголовки в реальном времени с автопереводом и расширением через ИИ
+                        Импорт находит реальные ссылки на исходные публикации. Перевод выполняется только при открытии выбранной статьи.
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -495,15 +494,6 @@ export default function App() {
                     />
                   </div>
                   
-                  {activeTab === 'feed' && (
-                    <button
-                      onClick={() => setShowCustomModal(true)}
-                      className="w-full sm:w-auto px-5 py-2.5 bg-slate-900 text-white hover:bg-slate-800 transition-all text-sm font-semibold rounded-xl flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-95 flex-shrink-0"
-                    >
-                      <Sparkles className="w-4 h-4 text-amber-400" />
-                      Запросить тему у ИИ
-                    </button>
-                  )}
                 </div>
 
                 {/* Row 2: Editorial Categories (Visible only on General Feed) */}
@@ -600,7 +590,7 @@ export default function App() {
                     Ваш персональный банк научных статей
                   </h3>
                   <p className="text-xs text-slate-600 leading-relaxed mt-1">
-                    Сюда переносятся и автоматически дублируются все переведенные вами статьи Popular Science, а также сгенерированные по вашему запросу материалы. Они хранятся на сервере и мгновенно открываются без повторного обращения к ИИ.
+                    Здесь хранятся переводы реально найденных исходных статей. Они сохраняются на сервере и повторно открываются без нового запроса к модели.
                   </p>
                 </div>
               )}
@@ -646,7 +636,7 @@ export default function App() {
                   </h3>
                   <p className="text-slate-400 text-sm max-w-sm mx-auto mt-1">
                     {activeTab === 'feed' 
-                      ? 'В выбранном разделе нет опубликованных материалов. Нажмите кнопку "Загрузить обновления" выше, чтобы наполнить раздел с помощью ИИ!'
+                      ? 'В выбранном разделе пока нет исходных публикаций. Нажмите «Загрузить обновления», чтобы найти реальные статьи на порталах.'
                       : 'Перейдите в Главную Ленту и откройте любую статью. После перевода она автоматически появится в вашем сейфе!'}
                   </p>
                   
@@ -707,21 +697,12 @@ export default function App() {
               <div className="w-12 h-12 border-4 border-slate-100 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
               <h4 className="font-bold text-slate-800 text-sm">Синхронизация и перевод...</h4>
               <p className="text-xs text-slate-400 leading-relaxed mt-2">
-                ИИ Gemini мгновенно переводит оригинальный материал на русский язык, генерирует подзаголовки, цитаты экспертов и выжимку важных фактов.
+                Gemini переводит извлечённый оригинальный материал на русский язык без добавления фактов, цитат или вымышленных разделов.
               </p>
             </div>
           </div>
         )}
 
-        {/* Modal: Custom Article Request */}
-        <AnimatePresence>
-          {showCustomModal && (
-            <CustomArticleRequest
-              onSuccess={handleCustomArticleSuccess}
-              onClose={() => setShowCustomModal(false)}
-            />
-          )}
-        </AnimatePresence>
       </main>
 
       {/* Footer */}
@@ -729,7 +710,7 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4">
           <p>© 2026 ПОПУЛЯРНАЯ НАУКА RU. Синдикат переводов. Все права защищены.</p>
           <p className="mt-1 text-slate-300">
-            Сделано на базе оригинальных материалов popsci.com с использованием @google/genai модели gemini-3.5-flash.
+            Сделано на базе материалов указанных источников. Перевод выполняется моделью Gemini без генерации новых фактов.
           </p>
         </div>
       </footer>

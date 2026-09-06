@@ -33,6 +33,10 @@ export interface Article {
   imageCaption: string;
   isCustom?: boolean;
   source?: 'popsci' | 'howstuffworks' | 'sciam' | 'askabiologist' | 'futurum' | 'activewild' | 'natgeokids';
+  /** Canonical page that was fetched and translated. */
+  originalUrl?: string;
+  originalTitle?: string;
+  originalLanguage?: 'en';
   images?: string[];
   imageCaptions?: string[];
 }

@@ -5,6 +5,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import dotenv from 'dotenv';
 import { Article, FullArticle, ArticleCategory } from './src/types';
 import { initialArticles200, additionalResourcesPool } from './server/articleBank';
+import { ContentStore, discoverArticles, SourceName, translateSourceArticle } from './server/contentPipeline';
 
 dotenv.config();
 
@@ -1068,9 +1069,146 @@ async function screenSourceSite(source: string): Promise<{ matchedTitle: string;
 
 // REST API Setup
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
+const contentStore = new ContentStore(path.join(process.cwd(), 'data', 'content-store.json'));
+const sourceNames: SourceName[] = ['sciam', 'askabiologist', 'futurum', 'activewild', 'natgeokids'];
+const requestWindow = new Map<string, { count: number; resetAt: number }>();
 
-app.use(express.json());
+function consumeQuota(req: express.Request, res: express.Response): boolean {
+  const key = req.ip || 'unknown';
+  const now = Date.now();
+  const entry = requestWindow.get(key);
+  const current = !entry || entry.resetAt <= now ? { count: 0, resetAt: now + 60_000 } : entry;
+  current.count += 1;
+  requestWindow.set(key, current);
+  if (current.count <= 6) return true;
+  res.status(429).json({ error: 'Слишком много запросов. Повторите через минуту.' });
+  return false;
+}
+
+app.use(express.json({ limit: '32kb' }));
+
+// Requests that make external calls or consume a paid model are deliberately
+// constrained. In production set API_ADMIN_TOKEN and send it as x-api-key.
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET') return next();
+  if (!consumeQuota(req, res)) return;
+  const token = process.env.API_ADMIN_TOKEN;
+  if (process.env.NODE_ENV === 'production' && !token) {
+    return res.status(503).json({ error: 'В production необходимо задать API_ADMIN_TOKEN для операций импорта и перевода.' });
+  }
+  if (token && req.header('x-api-key') !== token) return res.status(401).json({ error: 'Требуется ключ доступа.' });
+  next();
+});
+
+function imageHostAllowed(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname === 'images.unsplash.com';
+  } catch { return false; }
+}
+
+async function readLimitedImage(response: Response, maxBytes = 5_000_000): Promise<Buffer> {
+  const declared = Number(response.headers.get('content-length') || 0);
+  if (declared > maxBytes) throw new Error('Изображение превышает лимит 5 МБ');
+  const reader = response.body?.getReader();
+  if (!reader) return Buffer.from(await response.arrayBuffer());
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) { await reader.cancel(); throw new Error('Изображение превышает лимит 5 МБ'); }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)));
+}
+
+app.get('/api/proxy-image', async (req, res) => {
+  const imageUrl = typeof req.query.url === 'string' ? req.query.url : '';
+  if (!imageHostAllowed(imageUrl)) return res.status(400).json({ error: 'Разрешены только HTTPS-изображения images.unsplash.com.' });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const response = await fetch(imageUrl, { signal: controller.signal, headers: { Accept: 'image/avif,image/webp,image/*' } });
+    if (!response.ok) throw new Error(`Изображение недоступно: ${response.status}`);
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.startsWith('image/')) throw new Error('Удалённый ресурс не является изображением');
+    const buffer = await readLimitedImage(response);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    if (req.query.raw === 'true') {
+      res.type(contentType).send(buffer);
+    } else {
+      res.json({ contentType, base64: buffer.toString('base64') });
+    }
+  } catch (error: any) {
+    res.status(502).json({ error: error.message || 'Не удалось загрузить изображение.' });
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
+// Real source pipeline. These routes are intentionally registered before the
+// legacy prototype routes below, so no generated article can be returned.
+app.get('/api/articles', (req, res) => {
+  const category = req.query.category as string | undefined;
+  const articles = contentStore.list().filter((article) => !category || category === 'all' || article.category === category);
+  res.json(articles);
+});
+
+app.get('/api/articles/bank', (req, res) => {
+  res.json(contentStore.list().map((article) => contentStore.translation(article.id)).filter(Boolean));
+});
+
+app.get('/api/articles/:id', async (req, res) => {
+  const cached = contentStore.translation(req.params.id);
+  if (cached) return res.json(cached);
+  if (!consumeQuota(req, res)) return;
+  const article = contentStore.get(req.params.id);
+  if (!article) return res.status(404).json({ error: 'Статья не найдена. Сначала импортируйте её из источника.' });
+  try {
+    const translated = await translateSourceArticle(article, ai);
+    await contentStore.saveTranslation(translated);
+    return res.json(translated);
+  } catch (error: any) {
+    return res.status(502).json({ error: error.message || 'Не удалось извлечь или перевести исходную статью.' });
+  }
+});
+
+app.post('/api/articles/clear-cache', async (_req, res) => {
+  await contentStore.clearTranslations();
+  res.json({ success: true, message: 'Кэш переводов очищен. Список исходных статей сохранён.' });
+});
+
+app.post('/api/articles/generate-all-resources', async (_req, res) => {
+  const result = await Promise.allSettled(sourceNames.map((source) => discoverArticles(source)));
+  const articles = result.flatMap((item) => item.status === 'fulfilled' ? item.value : []);
+  const addedCount = await contentStore.add(articles);
+  const failed = result.filter((item) => item.status === 'rejected').length;
+  res.json({ success: true, addedCount, message: `Найдено ${articles.length} реальных ссылок; добавлено ${addedCount}. Ошибок источников: ${failed}.` });
+});
+
+app.post('/api/articles/generate-update', async (req, res) => {
+  const category = req.body?.category as ArticleCategory | undefined;
+  if (!category) return res.status(400).json({ error: 'Категория обязательна.' });
+  const candidates = category === 'technology' || category === 'ai_robotics' || category === 'engineering' ? ['futurum'] as SourceName[]
+    : category === 'biology' || category === 'dinosaurs' || category === 'life_science' ? ['askabiologist', 'activewild'] as SourceName[]
+    : ['sciam', 'natgeokids'] as SourceName[];
+  try {
+    const discovered = (await Promise.all(candidates.map((source) => discoverArticles(source, category, 1)))).flat();
+    const added = await contentStore.add(discovered);
+    const article = discovered[0];
+    if (!article) return res.status(502).json({ error: 'Источник не вернул подходящих статей.' });
+    return res.json({ ...article, alreadyExists: added === 0 });
+  } catch (error: any) {
+    return res.status(502).json({ error: error.message || 'Не удалось получить статьи из источника.' });
+  }
+});
+
+app.post('/api/articles/custom', (_req, res) => {
+  res.status(410).json({ error: 'Генерация отключена: сервис переводит только реальные статьи, найденные в источниках.' });
+});
 
 // Proxy endpoint to convert image URLs to base64 for offline assets export or serve raw images
 app.get('/api/proxy-image', async (req, res) => {
@@ -2183,6 +2321,8 @@ app.post('/api/articles/custom', async (req, res) => {
 
 // Vite middleware for development or static serving for production
 async function startServer() {
+  await contentStore.load();
+  console.log(`Loaded ${contentStore.list().length} source articles from persistent storage.`);
   // Vite middleware in dev
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({

@@ -38,6 +38,14 @@ const categoryLabels: Record<string, string> = {
   consumer_tech: 'Потребительская техника'
 };
 
+const getProxiedImageUrl = (url: string) => {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return `/api/proxy-image?url=${encodeURIComponent(url)}&raw=true`;
+  }
+  return url;
+};
+
 export const ArticleView: React.FC<ArticleViewProps> = ({ article, onBack, isGenerating = false }) => {
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [showShareTooltip, setShowShareTooltip] = useState(false);
@@ -1019,7 +1027,7 @@ export const ArticleView: React.FC<ArticleViewProps> = ({ article, onBack, isGen
       {/* Hero Image */}
       <div className="mb-8 rounded-xl overflow-hidden border border-slate-100 shadow-sm print-image-block">
         <img
-          src={article.imageUrl}
+          src={getProxiedImageUrl(article.imageUrl)}
           alt={article.title}
           referrerPolicy="no-referrer"
           className="w-full h-auto max-h-[480px] object-cover"
@@ -1052,36 +1060,6 @@ export const ArticleView: React.FC<ArticleViewProps> = ({ article, onBack, isGen
               {article.content}
             </Markdown>
           </div>
-
-          {/* Image Gallery for multiple images */}
-          {article.images && article.images.length > 0 && (
-            <div className="mt-8 pt-8 border-t border-slate-100">
-              <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                <Image className="w-5 h-5 text-blue-500" />
-                Галерея иллюстраций ({article.images.length + 1})
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {article.images.map((img, idx) => {
-                  const caption = article.imageCaptions && article.imageCaptions[idx] 
-                    ? article.imageCaptions[idx] 
-                    : `Дополнительное изображение ${idx + 1}`;
-                  return (
-                    <div key={idx} className="rounded-xl overflow-hidden border border-slate-100 shadow-sm bg-white flex flex-col h-full">
-                      <img
-                        src={img}
-                        alt={caption}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-48 object-cover hover:scale-102 transition-transform duration-300"
-                      />
-                      <p className="p-3 bg-slate-50 text-[11px] text-slate-500 font-sans italic border-t border-slate-100 flex-1">
-                        {caption}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
 
           {/* Export Action Buttons Section (no-print) */}
           <div className="no-print mt-12 p-6 border border-slate-100 bg-slate-50/50 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">

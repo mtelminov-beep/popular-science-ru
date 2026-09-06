@@ -36,6 +36,14 @@ const categoryColors: Record<string, { bg: string; text: string; label: string }
   consumer_tech: { bg: 'bg-violet-50 text-violet-700 border-violet-200/50', text: 'text-violet-700', label: 'Потребительская техника' }
 };
 
+const getProxiedImageUrl = (url: string) => {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return `/api/proxy-image?url=${encodeURIComponent(url)}&raw=true`;
+  }
+  return url;
+};
+
 export const ArticleCard: React.FC<ArticleCardProps> = ({ article, onClick }) => {
   const badge = categoryColors[article.category] || { bg: 'bg-gray-50 text-gray-700 border-gray-200', text: 'text-gray-700', label: 'Статья' };
 
@@ -63,7 +71,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({ article, onClick }) =>
       {/* Article Image Frame */}
       <div className="relative h-48 w-full overflow-hidden bg-slate-100">
         <img
-          src={article.imageUrl}
+          src={getProxiedImageUrl(article.imageUrl)}
           alt={article.title}
           referrerPolicy="no-referrer"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"

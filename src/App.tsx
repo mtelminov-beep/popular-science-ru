@@ -272,6 +272,20 @@ export default function App() {
     fetchBankArticles();
   };
 
+  const handleClearCache = async () => {
+    try {
+      const res = await fetch('/api/articles/clear-cache', { method: 'POST' });
+      if (res.ok) {
+        setBankArticles([]);
+        setSelectedArticle(null);
+        setUpdateSuccessMsg('Кэш переводов и Банк статей очищены. Каждое нажатие на статью переведет её заново!');
+        setTimeout(() => setUpdateSuccessMsg(null), 4000);
+      }
+    } catch (err) {
+      console.error('Failed to clear cache:', err);
+    }
+  };
+
   // Switch tabs (Feed vs Article Bank)
   const handleTabChange = (tab: NavTab) => {
     setActiveTab(tab);
@@ -384,15 +398,26 @@ export default function App() {
               </button>
             </div>
 
-            {/* Batch Importer button */}
-            <button
-              onClick={handleImportAllResources}
-              disabled={importingResources}
-              className="w-full md:w-auto md:my-2 flex items-center justify-center gap-1.5 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-lg text-xs font-bold font-mono shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-60"
-            >
-              <Sparkles className={`w-3.5 h-3.5 text-blue-200 ${importingResources ? 'animate-spin' : ''}`} />
-              {importingResources ? 'Импортируем...' : 'Добавить все материалы'}
-            </button>
+            {/* Controls group */}
+            <div className="flex items-center gap-2 w-full md:w-auto my-2">
+              <button
+                onClick={handleClearCache}
+                title="Очистить сохраненные переводы и форсировать новый перевод всех статей"
+                className="flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded-lg text-xs font-semibold font-mono transition-all cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5 text-slate-400" />
+                Сброс кэша
+              </button>
+
+              <button
+                onClick={handleImportAllResources}
+                disabled={importingResources}
+                className="flex-1 md:flex-initial flex items-center justify-center gap-1.5 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-lg text-xs font-bold font-mono shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-60"
+              >
+                <Sparkles className={`w-3.5 h-3.5 text-blue-200 ${importingResources ? 'animate-spin' : ''}`} />
+                {importingResources ? 'Импортируем...' : 'Добавить все материалы'}
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -420,6 +445,40 @@ export default function App() {
               className="flex flex-col flex-1"
             >
               
+              {/* Sources Section */}
+              {activeTab === 'feed' && (
+                <div id="syndicate-sources" className="no-print bg-slate-900 border border-slate-800 rounded-2xl p-4 mb-6 text-slate-200 shadow-sm">
+                  <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                    <div>
+                      <h3 className="text-xs font-bold font-mono text-white flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        АКТИВНЫЕ НАУЧНЫЕ ИСТОЧНИКИ
+                      </h3>
+                      <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+                        Пакетный импорт сканирует заголовки в реальном времени с автопереводом и расширением через ИИ
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <a href="https://www.scientificamerican.com/" target="_blank" rel="noopener noreferrer" className="px-2.5 py-1 text-[10px] font-mono font-semibold bg-slate-800 text-blue-300 hover:text-white rounded-lg border border-slate-700/50 transition-colors">
+                        Scientific American
+                      </a>
+                      <a href="https://askabiologist.asu.edu/" target="_blank" rel="noopener noreferrer" className="px-2.5 py-1 text-[10px] font-mono font-semibold bg-slate-800 text-teal-300 hover:text-white rounded-lg border border-slate-700/50 transition-colors">
+                        Ask A Biologist
+                      </a>
+                      <a href="https://futurumcareers.com/" target="_blank" rel="noopener noreferrer" className="px-2.5 py-1 text-[10px] font-mono font-semibold bg-slate-800 text-purple-300 hover:text-white rounded-lg border border-slate-700/50 transition-colors">
+                        Futurum Careers
+                      </a>
+                      <a href="https://www.activewild.com/" target="_blank" rel="noopener noreferrer" className="px-2.5 py-1 text-[10px] font-mono font-semibold bg-slate-800 text-amber-300 hover:text-white rounded-lg border border-slate-700/50 transition-colors">
+                        Active Wild
+                      </a>
+                      <a href="https://kids.nationalgeographic.com/" target="_blank" rel="noopener noreferrer" className="px-2.5 py-1 text-[10px] font-mono font-semibold bg-slate-800 text-rose-300 hover:text-white rounded-lg border border-slate-700/50 transition-colors">
+                        NatGeo Kids
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Filter Panel (Hide for Article Bank view or show simplified) */}
               <div className="no-print bg-white border border-slate-100 rounded-2xl shadow-sm p-4 md:p-5 mb-6 flex flex-col gap-4">
                 

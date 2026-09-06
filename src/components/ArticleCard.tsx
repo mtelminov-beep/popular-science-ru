@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Clock, Calendar, ChevronRight } from 'lucide-react';
+import { Clock, Calendar, ChevronRight, ImageOff } from 'lucide-react';
 import { Article } from '../types';
 
 interface ArticleCardProps {
@@ -46,6 +46,7 @@ const getProxiedImageUrl = (url: string) => {
 
 export const ArticleCard: React.FC<ArticleCardProps> = ({ article, onClick }) => {
   const badge = categoryColors[article.category] || { bg: 'bg-gray-50 text-gray-700 border-gray-200', text: 'text-gray-700', label: 'Статья' };
+  const [imageFailed, setImageFailed] = useState(false);
 
   // Format Russian date display gracefully
   const formatDate = (dateStr: string) => {
@@ -70,12 +71,20 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({ article, onClick }) =>
     >
       {/* Article Image Frame */}
       <div className="relative h-48 w-full overflow-hidden bg-slate-100">
-        <img
-          src={getProxiedImageUrl(article.imageUrl)}
-          alt={article.title}
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-        />
+        {!imageFailed && article.imageUrl ? (
+          <img
+            src={getProxiedImageUrl(article.imageUrl)}
+            alt={article.title}
+            referrerPolicy="no-referrer"
+            onError={() => setImageFailed(true)}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-100 via-blue-50 to-slate-200 text-slate-400">
+            <ImageOff className="w-7 h-7" />
+            <span className="text-[10px] font-mono uppercase tracking-wider">Обложка недоступна</span>
+          </div>
+        )}
         <div className="absolute top-3 left-3 flex gap-2">
           <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${badge.bg} shadow-sm backdrop-blur-sm`}>
             {badge.label}

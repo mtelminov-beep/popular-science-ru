@@ -151,7 +151,8 @@ export default function App() {
     try {
       const response = await fetch(`/api/articles/${articleId}`);
       if (!response.ok) {
-        throw new Error('Не удалось получить содержание статьи.');
+        const payload = await response.json().catch(() => null);
+        throw new Error(payload?.error || 'Не удалось получить содержание статьи.');
       }
       const data = await response.json();
       setSelectedArticle(data);
